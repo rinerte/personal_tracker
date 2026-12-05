@@ -145,8 +145,9 @@ class TrackerApp:
         y = (self.root.winfo_screenheight() - height) // 2
         self.root.geometry(f"{width}x{height}+{x}+{y}")
         self.root.minsize(900, 600)
+        
         ensure_files()
-
+        
         outer = ttk.Panedwindow(root, orient=tk.HORIZONTAL)
         outer.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
@@ -158,6 +159,9 @@ class TrackerApp:
         ttk.Label(summary_frame, text="Сводка", font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
         self.summary_text = tk.Text(summary_frame, wrap=tk.WORD, font=("TkDefaultFont", 10),
                                     padx=8, pady=8, state=tk.NORMAL)
+
+       
+
         self.summary_text.tag_configure("low_activity", foreground="#D32F2F")
         self.summary_text.tag_configure("nutrition_bad",foreground="#D32F2F",)
         self.summary_text.tag_configure(
@@ -296,6 +300,14 @@ class TrackerApp:
 
         self.food_product["values"] = self.food_products
 
+        self._filter_after_id = None
+
+        def open_dropdown():
+            self._filter_after_id = None
+            text = self.food_product.get().strip().lower()
+            if text and self.food_product["values"]:
+                self.food_product.event_generate("<Down>")
+
         def filter_products(event):
             # Не обрабатываем клавиши навигации
             if event.keysym in (
@@ -304,8 +316,17 @@ class TrackerApp:
             ):
                 return
 
+            # Отменяем предыдущий таймер, если ввод продолжается
+            if self._filter_after_id is not None:
+                self.root.after_cancel(self._filter_after_id)
+                self._filter_after_id = None
+
             text = self.food_product.get().strip().lower()
 
+            if not text:
+                self.food_product["values"] = self.food_products
+                return
+            
             matches = [
                 p for p in self.food_products
                 if p.lower().startswith(text)
@@ -313,8 +334,8 @@ class TrackerApp:
 
             self.food_product["values"] = matches
 
-            if matches and text:
-                self.food_product.event_generate("<Down>")
+            if matches:
+                self._filter_after_id = self.root.after(1000, open_dropdown)
 
         def select_product(event=None):
             product = self.food_product.get().strip().lower()
@@ -482,6 +503,7 @@ class TrackerApp:
             self.root.destroy()
         except ValueError as exc:
             messagebox.showerror("Некорректные данные", str(exc), parent=self.root)
+       
 
     def _append_text(self, text, tag=None):
         if tag:
